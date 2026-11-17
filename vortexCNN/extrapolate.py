@@ -67,6 +67,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--sizes", type=int, nargs="+", default=[32, 64, 128, 256])
     p.add_argument("--exclude-fit", type=int, nargs="*", default=[], help="피팅에서 뺄 L")
+    p.add_argument("--plot-windows", nargs="*", default=[f"{lo}/{hi}" for lo, hi in WINDOWS],
+                   help="그래프에 그릴 CNN 띠 (예: --plot-windows 0.7/1.1). 표는 항상 전부 출력")
     args = p.parse_args()
     sizes = np.array(args.sizes)
     fit_mask = ~np.isin(sizes, args.exclude_fit)
@@ -96,7 +98,12 @@ def main():
     xs = 1 / np.log(sizes) ** 2
     xline = np.linspace(0, xs.max() * 1.05, 50)
     colors = {"0.7/1.1": "C0", "0.6/1.2": "C1", "0.5/1.3": "C2"}
+    shown = []
     for name, (tc, err, t_inf, t_err, a) in results.items():
+        if name.startswith("CNN") and name.split()[1] not in args.plot_windows:
+            continue
+        if name.startswith("helicity") or name.startswith("CNN"):
+            shown += [v for v in tc if np.isfinite(v)] + [t_inf]
         if name.startswith("helicity"):
             ax.errorbar(xs, tc, yerr=err, fmt="ko", ms=6, capsize=3, label=f"Υ = 2T/π  → {t_inf:.3f}")
             ax.plot(xline, t_inf + a * xline, "k-", lw=1)
@@ -105,6 +112,9 @@ def main():
             ax.plot(xs, tc, "o", color=colors[w], label=f"CNN window {w}  → {t_inf:.3f}")
             ax.plot(xline, t_inf + a * xline, "-", color=colors[w], lw=1)
     ax.axhline(T_BKT, color="gray", ls=":", label=f"T_BKT (literature) = {T_BKT}")
+    lo_y, hi_y = min(shown + [T_BKT]), max(shown)
+    pad = 0.12 * (hi_y - lo_y)
+    ax.set_ylim(lo_y - pad, hi_y + pad)
     for x, L in zip(xs, sizes):
         ax.annotate(f"L={L}", (x, ax.get_ylim()[0]), textcoords="offset points", xytext=(0, 4),
                     ha="center", fontsize=8, color="gray")
@@ -115,7 +125,9 @@ def main():
     ax.legend(fontsize=8)
     fig.tight_layout()
     png = os.path.join(ROOT, "vortexCNN", "results", "extrapolation.png")
-    fig.savefig(png, dpi=150)
+    fig.savefig(png, dpi=800)
+    fig.savefig(png.replace(".png", ".pdf"))   # 포스터용 벡터 파일
+    fig.savefig(png.replace(".png", ".svg"))   # Canva 등에 이미지로 올릴 벡터 파일
     print(f"저장: {png}")
 
 
