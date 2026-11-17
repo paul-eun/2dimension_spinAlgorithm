@@ -1,0 +1,416 @@
+<title>XY L256 Vortex Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+:root {
+  --bg: #f3f5f8; --panel: #ffffff; --fg: #151a22; --muted: #5a6474; --line: #dce1e9;
+  --field: #e9edf3; --vortex: #cf3b33; --anti: #2565cc; --accent: #0d6e66; --accent-soft: #d8eeeb;
+  --cold: #3b6fd1; --hot: #d2452f;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans KR", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1116; --panel: #161a21; --fg: #e5e9ef; --muted: #98a2b2; --line: #29303a;
+    --field: #0a0c10; --vortex: #ff6a5e; --anti: #5c9dff; --accent: #3cc7b6; --accent-soft: #143430;
+    --cold: #5c8fe8; --hot: #ec6a52; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1116; --panel: #161a21; --fg: #e5e9ef; --muted: #98a2b2; --line: #29303a;
+  --field: #0a0c10; --vortex: #ff6a5e; --anti: #5c9dff; --accent: #3cc7b6; --accent-soft: #143430;
+  --cold: #5c8fe8; --hot: #ec6a52; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 0.9rem; line-height: 1.55; }
+.wrap {
+  max-width: 1180px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 18px;
+}
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.75rem; letter-spacing: -0.01em; margin: 0; line-height: 1.1; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 70ch; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+.main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.mapbox { position: relative; width: 100%; max-width: 100%; aspect-ratio: 1 / 1; background: var(--field); border-radius: 6px; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; }
+#map { cursor: crosshair; image-rendering: pixelated; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.8rem; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.hue { width: 44px; height: 10px; border-radius: 2px; display: inline-block;
+  background: linear-gradient(90deg, hsl(0 62% 56%), hsl(60 62% 56%), hsl(120 62% 56%), hsl(180 62% 56%), hsl(240 62% 56%), hsl(300 62% 56%), hsl(360 62% 56%)); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.8rem; border: 0; background: transparent; color: var(--muted); padding: 4px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); font-weight: 500; }
+button.act { font: inherit; font-weight: 500; border: 1px solid var(--accent); background: var(--accent); color: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+button.ghost { font: inherit; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* temperature bar */
+.tctl { display: grid; gap: 8px; }
+.trow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tbig { font-family: var(--font-mono); font-size: 2rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.trel { color: var(--muted); font-family: var(--font-mono); font-size: 0.85rem; }
+.phase { margin-left: auto; font-size: 0.8rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); }
+.tbar { position: relative; height: 34px; }
+.tbar .grad { position: absolute; left: 0; right: 0; top: 11px; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--cold), color-mix(in oklab, var(--cold) 50%, var(--hot)), var(--hot)); }
+.tbar input { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.tbar input::-webkit-slider-runnable-track { height: 34px; background: transparent; }
+.tbar input::-moz-range-track { height: 34px; background: transparent; }
+.tbar input::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 30px; margin-top: 2px; border-radius: 3px; background: var(--fg); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--fg); }
+.tbar input::-moz-range-thumb { width: 6px; height: 28px; border-radius: 3px; background: var(--fg); border: 2px solid var(--panel); }
+.tmark { position: absolute; top: 4px; height: 26px; border-left: 2px dashed var(--fg); pointer-events: none; }
+.tticks { position: relative; height: 30px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+.tticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.tticks .bkt { color: var(--fg); top: 14px; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.readout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0; }
+.readout div { background: var(--panel); padding: 8px 10px; min-width: 0; }
+.readout dt { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.readout dd { margin: 0; font-family: var(--font-mono); font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+.readout .v { color: var(--vortex); } .readout .a { color: var(--anti); }
+.note { color: var(--muted); font-size: 0.8rem; margin: 0; }
+.zoomhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zoomhead .mono { color: var(--muted); font-size: 0.8rem; margin-left: auto; }
+.zoombox { width: 100%; max-width: 100%; aspect-ratio: 1 / 1; background: var(--field); border-radius: 6px; overflow: hidden; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+svg.chart { width: 100%; height: auto; display: block; font-family: var(--font-mono); font-size: 10px; fill: var(--muted); }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-family: var(--font-mono); font-size: 0.8rem; pointer-events: none; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>2D XY 모델 · L = <span id="Lval">256</span> 스핀 배치와 vortex</h1>
+    <p class="sub"><span class="mono" id="srcName"></span>에서 온도마다 첫 번째 사진. 배경 색은 스핀 각도 θ, 빨간 점은 vortex(+1), 파란 점은 antivortex(−1). 지도를 누르면 그 부분의 스핀 화살표가 오른쪽에 크게 보입니다.</p>
+  </header>
+
+  <div class="main">
+    <section class="panel">
+      <div class="mapbox"><canvas id="map" width="1024" height="1024" aria-label="L=256 스핀 각도와 vortex 지도"></canvas><div class="loading" id="loading" hidden>불러오는 중…</div></div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--vortex)"></i>vortex (+1)</span>
+        <span><i class="dot" style="background:var(--anti)"></i>antivortex (−1)</span>
+        <span><i class="hue"></i>θ = 0 → 2π</span>
+        <span style="margin-left:auto">배경
+          <span class="seg" id="bgSeg">
+            <button data-bg="hue" aria-pressed="true">각도</button>
+            <button data-bg="faded" aria-pressed="false">흐리게</button>
+            <button data-bg="none" aria-pressed="false">없음</button>
+          </span>
+        </span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="tctl">
+        <h2>온도</h2>
+        <div class="trow">
+          <span class="tbig" id="tVal">0.900</span>
+          <span class="trel" id="tRel"></span>
+          <span class="phase" id="phase"></span>
+        </div>
+        <div class="tbar">
+          <div class="grad"></div>
+          <div class="tmark" id="bktMark" title="T_BKT = 0.893"></div>
+          <input type="range" id="tSlider" min="0" max="60" step="1" value="24" aria-label="온도 선택">
+        </div>
+        <div class="tticks" id="ticks"></div>
+        <div class="btns">
+          <button class="ghost" id="down" aria-label="온도 낮추기">◀ 낮게</button>
+          <button class="ghost" id="up" aria-label="온도 높이기">높게 ▶</button>
+          <button class="act" id="play">재생</button>
+          <button class="ghost" id="toBkt">T_BKT 근처로</button>
+        </div>
+      </div>
+
+      <dl class="readout">
+        <div><dt>vortex 수</dt><dd class="v" id="nv">–</dd></div>
+        <div><dt>antivortex 수</dt><dd class="a" id="na">–</dd></div>
+        <div><dt>vortex 밀도 (이 사진)</dt><dd id="rho">–</dd></div>
+        <div><dt>평균 vortex 간격</dt><dd id="spacing">–</dd></div>
+        <div><dt>에너지 / 칸</dt><dd id="en">–</dd></div>
+        <div><dt>|자화|</dt><dd id="mag">–</dd></div>
+        <div><dt id="upsLabel">Υ (평균)</dt><dd id="ups">–</dd></div>
+        <div><dt>2T/π</dt><dd id="twoT">–</dd></div>
+      </dl>
+      <p class="note">Υ는 이 사진 한 장이 아니라 <span id="helNote"></span>의 평균입니다. Υ = 2T/π 교차: T<sub>c</sub>(L) = <span class="mono" id="tcL"></span>, 무한 격자 T<sub>BKT</sub> = 0.893.</p>
+
+      <div class="zoomhead">
+        <h2>확대: 스핀 화살표</h2>
+        <button class="ghost" id="jump">vortex 하나로 이동</button>
+        <span class="mono" id="zoomPos"></span>
+      </div>
+      <div class="zoombox"><canvas id="zoom" width="600" height="600" aria-label="선택한 영역의 스핀 방향 화살표"></canvas></div>
+      <p class="note">20 × 20칸. vortex 둘레를 한 바퀴 돌면 화살표가 한 바퀴(+2π) 돌고, antivortex는 반대 방향(−2π)으로 돕니다.</p>
+    </section>
+  </div>
+
+  <div class="charts">
+    <section class="panel">
+      <h2>온도별 vortex 밀도 (60장 평균)</h2>
+      <svg class="chart" id="cDens" viewBox="0 0 380 200" role="img" aria-label="온도에 따른 vortex 밀도"></svg>
+    </section>
+    <section class="panel">
+      <h2>helicity modulus Υ 와 2T/π</h2>
+      <svg class="chart" id="cUps" viewBox="0 0 380 200" role="img" aria-label="온도에 따른 helicity modulus"></svg>
+    </section>
+  </div>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const D = JSON.parse($("data").textContent);
+const L = D.L, N = L * L, T_BKT = 0.893, ZW = 20;
+D.frames.forEach((f, k) => { f.dens = D.dens[k]; });
+const F = D.frames.slice().sort((a, b) => a.T - b.T);
+const TMIN = F[0].T, TMAX = F[F.length - 1].T;
+let tIndex = 0, bg = "hue", zc = { i: 128, j: 128 }, playing = null, cur = null;
+const cache = new Map();
+
+// ---------- colors ----------
+let C = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ["fg", "muted", "line", "field", "vortex", "anti", "panel", "accent"]) C[k] = cs.getPropertyValue("--" + k).trim();
+  C.dark = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light"
+        || document.documentElement.dataset.theme === "dark";
+  buildLuts();
+}
+function hsl2rgb(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+function hex2rgb(h) {
+  const c = document.createElement("canvas").getContext("2d"); c.fillStyle = h; const v = c.fillStyle;
+  if (v.startsWith("#")) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+  return v.match(/\d+/g).slice(0, 3).map(Number);
+}
+let LUT = {};
+function buildLuts() {
+  const mk = (s, l) => { const t = new Uint8ClampedArray(256 * 3); for (let q = 0; q < 256; q++) { const c = hsl2rgb(q / 256 * 360, s, l); t.set(c, q * 3); } return t; };
+  LUT.hue = C.dark ? mk(0.55, 0.42) : mk(0.62, 0.58);
+  LUT.faded = C.dark ? mk(0.30, 0.20) : mk(0.38, 0.86);
+  LUT.field = hex2rgb(C.field);
+}
+
+// ---------- data ----------
+async function decode(f) {
+  if (cache.has(f)) return cache.get(f);
+  const bin = Uint8Array.from(atob(f.s[0].b), (c) => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"));
+  const u = new Uint8Array(await new Response(stream).arrayBuffer());
+  const out = { q: u.subarray(0, N), code: u.subarray(N, 2 * N), list: [] };
+  for (let k = 0; k < N; k++) if (out.code[k]) out.list.push(k);
+  cache.set(f, out);
+  return out;
+}
+function upsAt(T) {
+  let k = 0; D.helT.forEach((t, j) => { if (Math.abs(t - T) < Math.abs(D.helT[k] - T)) k = j; });
+  return { u: D.hel[k], e: D.helErr[k] };
+}
+
+// ---------- drawing ----------
+const off = document.createElement("canvas"); off.width = off.height = L;
+const offCtx = off.getContext("2d");
+const img = offCtx.createImageData(L, L);
+function drawMap() {
+  if (!cur) return;
+  const px = img.data, lut = LUT[bg];
+  for (let k = 0; k < N; k++) {
+    const o = k * 4;
+    if (bg === "none") { px[o] = LUT.field[0]; px[o + 1] = LUT.field[1]; px[o + 2] = LUT.field[2]; }
+    else { const q = cur.q[k] * 3; px[o] = lut[q]; px[o + 1] = lut[q + 1]; px[o + 2] = lut[q + 2]; }
+    px[o + 3] = 255;
+  }
+  offCtx.putImageData(img, 0, 0);
+  const cv = $("map"), ctx = cv.getContext("2d"), s = cv.width / L;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  const r = cur.list.length > 3000 ? 2.4 : 3.2;
+  for (const pass of [1, 2]) {
+    ctx.fillStyle = pass === 1 ? C.vortex : C.anti;
+    ctx.strokeStyle = C.panel; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const k of cur.list) {
+      if (cur.code[k] !== pass) continue;
+      const x = ((k % L) + 1) * s, y = (Math.floor(k / L) + 1) * s;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    ctx.fill(); ctx.stroke();
+  }
+  // zoom window
+  const h = ZW / 2;
+  ctx.strokeStyle = C.fg; ctx.lineWidth = 3;
+  ctx.strokeRect((zc.j - h) * s, (zc.i - h) * s, ZW * s, ZW * s);
+  ctx.strokeStyle = C.panel; ctx.lineWidth = 1;
+  ctx.strokeRect((zc.j - h) * s - 2, (zc.i - h) * s - 2, ZW * s + 4, ZW * s + 4);
+}
+function drawZoom() {
+  if (!cur) return;
+  const cv = $("zoom"), ctx = cv.getContext("2d"), c = cv.width / ZW, i0 = zc.i - ZW / 2, j0 = zc.j - ZW / 2;
+  ctx.fillStyle = C.field; ctx.fillRect(0, 0, cv.width, cv.height);
+  const lut = LUT.faded;
+  for (let a = 0; a < ZW; a++) for (let b = 0; b < ZW; b++) {
+    const k = (i0 + a) * L + (j0 + b), q = cur.q[k] * 3;
+    ctx.fillStyle = `rgb(${lut[q]},${lut[q + 1]},${lut[q + 2]})`;
+    ctx.fillRect(b * c, a * c, c + 0.5, c + 0.5);
+  }
+  ctx.strokeStyle = C.line; ctx.lineWidth = 0.6;
+  // arrows
+  ctx.strokeStyle = C.fg; ctx.fillStyle = C.fg; ctx.lineWidth = 1.6;
+  for (let a = 0; a < ZW; a++) for (let b = 0; b < ZW; b++) {
+    const th = cur.q[(i0 + a) * L + (j0 + b)] / 256 * 2 * Math.PI;
+    const dx = Math.cos(th), dy = Math.sin(th), cx = (b + 0.5) * c, cy = (a + 0.5) * c, len = 0.38 * c;
+    const x1 = cx - dx * len, y1 = cy - dy * len, x2 = cx + dx * len, y2 = cy + dy * len;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const hl = 0.2 * c, ang = Math.atan2(dy, dx);
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hl * Math.cos(ang - 0.45), y2 - hl * Math.sin(ang - 0.45));
+    ctx.lineTo(x2 - hl * Math.cos(ang + 0.45), y2 - hl * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  // vortex markers at plaquette centers
+  ctx.font = `600 ${Math.round(c * 0.5)}px ${getComputedStyle(document.body).fontFamily}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let a = 0; a < ZW - 1; a++) for (let b = 0; b < ZW - 1; b++) {
+    const v = cur.code[(i0 + a) * L + (j0 + b)];
+    if (!v) continue;
+    const x = (b + 1) * c, y = (a + 1) * c;
+    ctx.beginPath(); ctx.arc(x, y, c * 0.36, 0, Math.PI * 2);
+    ctx.fillStyle = v === 1 ? C.vortex : C.anti; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = C.panel; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.fillText(v === 1 ? "+" : "−", x, y + 1);
+  }
+  $("zoomPos").textContent = `행 ${i0}–${i0 + ZW - 1}, 열 ${j0}–${j0 + ZW - 1}`;
+}
+
+// ---------- charts ----------
+function chart(svg, opt) {
+  const W = 380, H = 200, m = { l: 44, r: 10, t: 12, b: 30 };
+  const sx = (t) => m.l + (t - TMIN) / (TMAX - TMIN) * (W - m.l - m.r);
+  const sy = (v) => H - m.b - (v - opt.ymin) / (opt.ymax - opt.ymin) * (H - m.t - m.b);
+  let g = "";
+  for (const v of opt.yticks) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)" stroke-width="0.7"/><text x="${m.l - 5}" y="${sy(v) + 3}" text-anchor="end">${opt.fmt(v)}</text>`;
+  for (const t of [0.3, 0.6, 0.9, 1.2, 1.5, 1.8]) g += `<text x="${sx(t)}" y="${H - m.b + 14}" text-anchor="middle">${t.toFixed(1)}</text>`;
+  g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 2}" text-anchor="middle">T [J]</text>`;
+  g += `<line x1="${sx(T_BKT)}" x2="${sx(T_BKT)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--fg)" stroke-dasharray="4 3" stroke-width="1"/>`;
+  g += `<text x="${sx(T_BKT) + 4}" y="${m.t + 9}" fill="var(--fg)">T_BKT 0.893</text>`;
+  if (opt.extra) g += opt.extra(sx, sy);
+  const pts = opt.T.map((t, k) => `${sx(t).toFixed(1)},${sy(opt.y[k]).toFixed(1)}`).join(" ");
+  g += `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  const T = F[tIndex].T; const yv = opt.at(T);
+  g += `<line x1="${sx(T)}" x2="${sx(T)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--vortex)" stroke-width="1" opacity="0.6"/>`;
+  g += `<circle cx="${sx(T)}" cy="${sy(yv)}" r="4.5" fill="var(--vortex)" stroke="var(--panel)" stroke-width="2"/>`;
+  svg.innerHTML = g;
+}
+function drawCharts() {
+  const maxD = Math.max(...F.map((f) => f.dens));
+  chart($("cDens"), { T: F.map((f) => f.T), y: F.map((f) => f.dens), ymin: 0, ymax: Math.ceil(maxD * 100) / 100,
+    yticks: [0, 0.02, 0.04, 0.06, 0.08].filter((v) => v <= maxD + 0.01), fmt: (v) => v.toFixed(2),
+    at: (T) => F.find((f) => f.T === T).dens });
+  chart($("cUps"), { T: D.helT, y: D.hel, ymin: 0, ymax: 1.2, yticks: [0, 0.3, 0.6, 0.9, 1.2], fmt: (v) => v.toFixed(1),
+    at: (T) => upsAt(T).u,
+    extra: (sx, sy) => `<line x1="${sx(TMIN)}" y1="${sy(2 * TMIN / Math.PI)}" x2="${sx(TMAX)}" y2="${sy(Math.min(1.2, 2 * TMAX / Math.PI))}" stroke="var(--muted)" stroke-dasharray="2 3" stroke-width="1.2"/>` +
+      `<text x="${sx(1.55)}" y="${sy(2 * 1.55 / Math.PI) - 6}" text-anchor="middle">2T/π</text>` });
+}
+
+// ---------- UI ----------
+function fmtInt(n) { return n.toLocaleString("en-US"); }
+async function show(k) {
+  tIndex = Math.max(0, Math.min(F.length - 1, k));
+  $("tSlider").value = tIndex;
+  const f = F[tIndex];
+  $("tVal").textContent = f.T.toFixed(3);
+  const d = f.T - T_BKT;
+  $("tRel").textContent = `T/T_BKT = ${(f.T / T_BKT).toFixed(3)} · ${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(3)}`;
+  const { u, e } = upsAt(f.T), two = 2 * f.T / Math.PI;
+  $("ups").textContent = `${u.toFixed(3)} ± ${e.toFixed(3)}`;
+  $("twoT").textContent = two.toFixed(3);
+  const bound = u > two;
+  $("phase").textContent = bound ? "Υ > 2T/π · 쌍이 묶인 쪽" : "Υ < 2T/π · 풀린 쪽";
+  $("phase").style.color = bound ? "var(--cold)" : "var(--hot)";
+  $("phase").style.borderColor = bound ? "var(--cold)" : "var(--hot)";
+  const sm = f.s[0];
+  $("nv").textContent = fmtInt(sm.nv); $("na").textContent = fmtInt(sm.na);
+  const rho = sm.nv / N;
+  $("rho").textContent = rho.toExponential(2);
+  $("spacing").textContent = sm.nv ? `${(1 / Math.sqrt(2 * rho)).toFixed(1)} 칸` : "vortex 없음";
+  $("en").textContent = sm.e.toFixed(4);
+  $("mag").textContent = Math.abs(sm.m) < 1.5 ? Math.abs(sm.m).toFixed(4) : (Math.abs(sm.m) / N).toFixed(4);
+  const loading = !cache.has(f);
+  $("loading").hidden = !loading;
+  const data = await decode(f);
+  if (F[tIndex] !== f) return;
+  cur = data; $("loading").hidden = true;
+  drawMap(); drawZoom(); drawCharts();
+}
+function setZoom(i, j) {
+  const h = ZW / 2;
+  zc = { i: Math.max(h, Math.min(L - h, Math.round(i))), j: Math.max(h, Math.min(L - h, Math.round(j))) };
+  drawMap(); drawZoom();
+}
+function jumpToVortex() {
+  if (!cur || !cur.list.length) return;
+  const inside = cur.list.filter((k) => { const i = Math.floor(k / L), j = k % L; return i > 12 && i < L - 12 && j > 12 && j < L - 12; });
+  const pool = inside.length ? inside : cur.list;
+  const k = pool[Math.floor(Math.random() * pool.length)];
+  setZoom(Math.floor(k / L) + 1, (k % L) + 1);
+}
+function buildTicks() {
+  const pos = (t) => ((t - TMIN) / (TMAX - TMIN) * 100);
+  // thumb inset correction: native thumbs travel within [thumb/2, width - thumb/2]
+  $("bktMark").style.left = `calc(${pos(T_BKT)}% + ${(0.5 - pos(T_BKT) / 100) * 8}px)`;
+  let h = "";
+  for (const t of [0.3, 0.6, 1.2, 1.5, 1.8]) h += `<span style="left:calc(${pos(t)}% + ${(0.5 - pos(t) / 100) * 8}px)">${t.toFixed(1)}</span>`;
+  h += `<span class="bkt" style="left:calc(${pos(T_BKT)}% + ${(0.5 - pos(T_BKT) / 100) * 8}px)">T_BKT 0.893</span>`;
+  $("ticks").innerHTML = h;
+}
+
+$("tSlider").max = F.length - 1;
+$("tSlider").addEventListener("input", (e) => show(+e.target.value));
+$("down").addEventListener("click", () => show(tIndex - 1));
+$("up").addEventListener("click", () => show(tIndex + 1));
+$("toBkt").addEventListener("click", () => { let b = 0; F.forEach((f, k) => { if (Math.abs(f.T - T_BKT) < Math.abs(F[b].T - T_BKT)) b = k; }); show(b); });
+$("play").addEventListener("click", () => {
+  if (playing) { clearInterval(playing); playing = null; $("play").textContent = "재생"; return; }
+  $("play").textContent = "정지";
+  if (tIndex >= F.length - 1) show(0);
+  playing = setInterval(() => {
+    if (tIndex >= F.length - 1) { clearInterval(playing); playing = null; $("play").textContent = "재생"; return; }
+    show(tIndex + 1);
+  }, 420);
+});
+$("jump").addEventListener("click", jumpToVortex);
+$("map").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  setZoom((e.clientY - r.top) / r.height * L, (e.clientX - r.left) / r.width * L);
+});
+document.querySelectorAll("#bgSeg button").forEach((b) => b.addEventListener("click", () => {
+  bg = b.dataset.bg;
+  document.querySelectorAll("#bgSeg button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  drawMap();
+}));
+const redrawTheme = () => { readColors(); drawMap(); drawZoom(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawTheme);
+new MutationObserver(redrawTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+$("tcL").textContent = D.tcL.toFixed(3);
+$("srcName").textContent = D.file;
+$("Lval").textContent = L;
+$("helNote").textContent = D.helNote;
+$("upsLabel").textContent = `Υ (L=${L}, ${D.helCount}장 평균)`;
+readColors(); buildTicks();
+let start = 0; F.forEach((f, k) => { if (Math.abs(f.T - 0.9) < Math.abs(F[start].T - 0.9)) start = k; });
+show(start).then(jumpToVortex);
+</script>
