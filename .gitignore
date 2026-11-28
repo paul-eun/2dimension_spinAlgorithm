@@ -239,3 +239,34 @@ analysis/__pycache__/
 
 # L256 generated datasets
 data/L256/
+
+# ------------------------------------------------------------
+# Final poster cleanup
+# ------------------------------------------------------------
+
+# Temporary/editor artifacts
+*.bak
+*.swp
+*.nbc
+*.nbi
+
+# Large experimental datasets
+data/L256_dynamics/
+data/L256_gnn_temporal/
+data/L256_gnn_temporal_fine/
+data/L256_gnn_graphs/
+data/L256_gnn_graphs_fine/
+data/vortex_maps/
+
+# Experimental GNN artifacts
+GNN/models/
+GNN/results/
+
+# Keep selected final numerical results despite global *.npz rule
+!results/
+!results/helicity/
+!results/helicity/**/
+!results/helicity/**/*.npz
+!results/phase_classification/
+!results/phase_classification/**/
+!results/phase_classification/**/*.npz
